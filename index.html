@@ -399,7 +399,7 @@
     // =========================================================================
     let activeUtterance = null; // evita GC e facilita depuração
 
-    function playBeep(freq = 800, duration = 0.12, volume = 0.35) {
+    function playBeep(freq = 800, duration = 0.12, volume = 0.9) {
       if (!audioUnlocked || !audioCtx) return;
       try {
         const osc = audioCtx.createOscillator();
@@ -423,7 +423,7 @@
         osc.type = "sawtooth";
         osc.frequency.setValueAtTime(160, audioCtx.currentTime);
         osc.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.9);
-        gain.gain.setValueAtTime(0.45, audioCtx.currentTime);
+        gain.gain.setValueAtTime(1.0, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.95);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -702,9 +702,9 @@
           if (sec <= 10 && sec >= 1 && sec !== lastBeepSecond) {
             lastBeepSecond = sec;
             if (sec <= 5) {
-              playBeep(1150, 0.16, 0.55);
+              playBeep(1150, 0.16, 1.0); 
             } else {
-              playBeep(760, 0.11, 0.28);
+              playBeep(760, 0.11, 0.75);
             }
           }
           if (sec === 0 && lastBeepSecond !== 0) {

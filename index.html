@@ -946,6 +946,29 @@
     }
 
     function renderPresenter() {
+      if (!presenterUnlocked) {
+        return `
+          ${renderTopNav("Apresentador • Acesso Restrito")}
+          <main class="flex-1 flex flex-col items-center justify-center p-6 max-w-sm mx-auto w-full">
+            <div class="game-card p-6 w-full text-center">
+              <div class="text-4xl mb-3">🔐</div>
+              <h2 class="text-2xl font-bold mb-1">Área do Apresentador</h2>
+              <p class="text-sky-200/75 text-sm mb-5">Insere o PIN para controlar o quiz.</p>
+              <input
+                id="presenter-pin-input"
+                type="password"
+                inputmode="numeric"
+                placeholder="••••"
+                onkeydown="if(event.key==='Enter') unlockPresenter()"
+                class="w-full text-center text-2xl tracking-[0.4em] font-bold py-3 px-4 rounded-xl bg-[#0b1922] border-2 border-[#24465e] text-white outline-none focus:border-amber-400 mb-4"
+              />
+              <button onclick="unlockPresenter()" class="game-btn btn-gold py-3 px-6 text-lg w-full">
+                Entrar
+              </button>
+            </div>
+          </main>
+        `;
+      }
       const q = getCurrentQuestion();
       const nextQ = (state.questionIndex + 1 < QUESTIONS.length) ? QUESTIONS[state.questionIndex + 1] : null;
       const lvl = q ? getLevelLabel(q.level) : null;

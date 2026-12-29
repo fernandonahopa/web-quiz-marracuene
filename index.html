@@ -288,6 +288,27 @@
       appId: "1:615511879221:web:3dea8092cba799d3fc0b7c"
     };
 
+    // PIN do Apresentador
+    const PRESENTER_PIN = "1234";
+    let presenterUnlocked = sessionStorage.getItem("quiz_presenter_unlocked") === "1";
+
+    function unlockPresenter() {
+      const input = document.getElementById("presenter-pin-input");
+      const val = input ? input.value.trim() : "";
+      if (val === PRESENTER_PIN) {
+        presenterUnlocked = true;
+        sessionStorage.setItem("quiz_presenter_unlocked", "1");
+        showToast("Acesso de apresentador liberado!");
+        render();
+      } else {
+        showToast("PIN incorreto!");
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+      }
+    }
+
     // Estado inicial do jogo
     function createInitialState() {
       return {

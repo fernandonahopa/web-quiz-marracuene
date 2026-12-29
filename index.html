@@ -378,6 +378,8 @@
     // =========================================================================
     // 3. ÁUDIO (Web Audio API) & VOZ (Web Speech API)
     // =========================================================================
+   let activeUtterance = null; // evita GC e facilita depuração
+
     function unlockAudio() {
       try {
         if (!audioCtx) {
@@ -388,6 +390,13 @@
           audioCtx.resume();
         }
         audioUnlocked = true;
+
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.resume();
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.getVoices();
+        }
+
         playBeep(660, 0.12, 0.25);
         showToast("Som e Voz ativados!");
         lastProcessedSpeechId = state.lastSpeechId;
@@ -397,52 +406,51 @@
       }
     }
 
-    function playBeep(freq = 800, duration = 0.12, volume = 0.35) {
-      if (!audioUnlocked || !audioCtx) return;
-      try {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {}
-    }
-
-    function playBuzzer() {
-      if (!audioUnlocked || !audioCtx) return;
-      try {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(160, audioCtx.currentTime);
-        osc.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.9);
-        gain.gain.setValueAtTime(0.45, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.95);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.95);
-      } catch (e) {}
-    }
-
-    function speakText(text) {
+    function speakText(text, useFallbackPtBr = false) {
       if (!audioUnlocked || !("speechSynthesis" in window) || !text) return;
+
+      const synth = window.speechSynthesis;
+      const cleanText = String(text).replace(/\s+/g, " ").trim();
+      if (!cleanText) return;
+
       try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        const voices = window.speechSynthesis.getVoices();
-        const ptVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt-pt"))
-                     || voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt"));
-        if (ptVoice) utter.voice = ptVoice;
-        utter.lang = ptVoice ? ptVoice.lang : "pt-PT";
-        utter.rate = 0.98;
-        utter.pitch = 1.0;
-        window.speechSynthesis.speak(utter);
+        synth.resume();
+        synth.cancel();
+
+        const runSpeak = () => {
+          const voices = synth.getVoices() || [];
+          const ptVoice = useFallbackPtBr
+            ? (voices.find(v => v.lang && v.lang.toLowerCase().includes("pt-br"))
+               || voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt")))
+            : (voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt-pt"))
+               || voices.find(v => v.lang && v.lang.toLowerCase().includes("pt-br"))
+               || voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt")));
+
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          activeUtterance = utter;
+
+          if (ptVoice) utter.voice = ptVoice;
+          utter.lang = ptVoice ? ptVoice.lang : "pt-PT";
+          utter.rate = 0.98;
+          utter.pitch = 1.0;
+
+          utter.onerror = (e) => {
+            if (e.error === "interrupted" || e.error === "canceled") return;
+            console.warn("Erro speechSynthesis:", e.error, e);
+            if (!useFallbackPtBr) {
+              setTimeout(() => speakText(cleanText, true), 120);
+            }
+          };
+
+          utter.onend = () => {
+            if (activeUtterance === utter) activeUtterance = null;
+          };
+
+          synth.speak(utter);
+        };
+
+        // Pequeno respiro após cancel() evita engolir a 1.ª fala no Chromium/Windows
+        setTimeout(runSpeak, 60);
       } catch (e) {
         console.warn("Erro speechSynthesis:", e);
       }

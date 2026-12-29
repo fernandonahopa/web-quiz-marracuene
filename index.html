@@ -277,8 +277,8 @@
     // 2. MÓDULO DE CONFIGURAÇÃO FIREBASE (Pronto para ligar ao Realtime DB)
     // =========================================================================
     const FIREBASE_CONFIG = {
-      // Para ligar à internet em múltiplos dispositivos, preenche estes dados
-      // da tua consola Firebase e muda `enabled` para true.
+      enabled: true,
+      path: "quiz_estado",
       apiKey: "AIzaSyDOhwwoHBcM1SjIiI7xPEmrXCNdmEl6ysw",
       authDomain: "quiz-biblico-17fdf.firebaseapp.com",
       databaseURL: "https://quiz-biblico-17fdf-default-rtdb.europe-west1.firebasedatabase.app",
@@ -286,7 +286,6 @@
       storageBucket: "quiz-biblico-17fdf.firebasestorage.app",
       messagingSenderId: "615511879221",
       appId: "1:615511879221:web:3dea8092cba799d3fc0b7c"
-
     };
 
     // Estado inicial do jogo
@@ -339,7 +338,6 @@
       if (channel) {
         channel.postMessage(state);
       }
-      // Se Firebase estiver ativo, envia também por REST PUT
       if (FIREBASE_CONFIG.enabled && FIREBASE_CONFIG.databaseURL) {
         fetch(`${FIREBASE_CONFIG.databaseURL}/${FIREBASE_CONFIG.path}.json`, {
           method: "PUT",
@@ -378,16 +376,49 @@
     // =========================================================================
     // 3. ÁUDIO (Web Audio API) & VOZ (Web Speech API)
     // =========================================================================
-   let activeUtterance = null; // evita GC e facilita depuração
+    let activeUtterance = null; // evita GC e facilita depuração
 
-    function unlockAudio() {
+    function playBeep(freq = 800, duration = 0.12, volume = 0.35) {
+      if (!audioUnlocked || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playBuzzer() {
+      if (!audioUnlocked || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.9);
+        gain.gain.setValueAtTime(0.45, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.95);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.95);
+      } catch (e) {}
+    }
+
+    async function unlockAudio() {
       try {
         if (!audioCtx) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
           audioCtx = new AudioContext();
         }
         if (audioCtx.state === "suspended") {
-          audioCtx.resume();
+          await audioCtx.resume().catch(() => {});
         }
         audioUnlocked = true;
 
@@ -397,12 +428,17 @@
           window.speechSynthesis.getVoices();
         }
 
+        const overlay = document.getElementById("audio-overlay") || document.querySelector(".audio-modal");
+        if (overlay) overlay.style.display = "none";
+
         playBeep(660, 0.12, 0.25);
         showToast("Som e Voz ativados!");
         lastProcessedSpeechId = state.lastSpeechId;
         render();
       } catch (e) {
         console.warn("Erro ao ativar áudio:", e);
+        audioUnlocked = true;
+        render();
       }
     }
 
@@ -546,8 +582,6 @@
       triggerSpeech(newState, `Correto! ${q.points} ponto${q.points > 1 ? "s" : ""} para a Equipa ${state.activeTeam}. Resposta: ${q.a}`);
       saveAndBroadcast(newState);
       showToast(`+${q.points} pt(s) para Equipa ${state.activeTeam}!`);
-
-      // Se era a pergunta 100, permite ao apresentador clicar em "Lançar Próxima" para o ecrã final
     }
 
     function actionWrong(isTimeout = false) {
@@ -646,9 +680,9 @@
           if (sec <= 10 && sec >= 1 && sec !== lastBeepSecond) {
             lastBeepSecond = sec;
             if (sec <= 5) {
-              playBeep(1150, 0.16, 0.55); // Mais forte e agudo nos últimos 5s
+              playBeep(1150, 0.16, 0.55);
             } else {
-              playBeep(760, 0.11, 0.28);  // Bip normal de 10 a 6s
+              playBeep(760, 0.11, 0.28);
             }
           }
           if (sec === 0 && lastBeepSecond !== 0) {
@@ -758,7 +792,7 @@
     function renderProjector() {
       const q = getCurrentQuestion();
       const audioBanner = !audioUnlocked ? `
-        <div class="fixed inset-0 bg-[#0b1922]/90 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div id="audio-overlay" class="fixed inset-0 bg-[#0b1922]/90 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 text-center">
           <div class="game-card p-8 max-w-md w-full">
             <div class="text-5xl mb-4">🔊</div>
             <h2 class="text-2xl font-bold mb-2">Ativar Som e Voz</h2>

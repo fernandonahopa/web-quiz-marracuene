@@ -490,6 +490,7 @@
           utter.lang = ptVoice ? ptVoice.lang : "pt-PT";
           utter.rate = 0.98;
           utter.pitch = 1.0;
+          utter.volume =  1.0;
 
           utter.onerror = (e) => {
             if (e.error === "interrupted" || e.error === "canceled") return;

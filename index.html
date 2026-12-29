@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Quiz Bíblico ao Vivo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka & Nunito para estilo de jogo moderno e legível -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b1922;
+      --bg-card: #122634;
+      --bg-card-border: #1e3b4f;
+      --gold: #f5a623;
+      --gold-dark: #c47d0e;
+      --green: #2ecc71;
+      --green-dark: #1f9a52;
+      --red: #e74c3c;
+      --red-dark: #b33225;
+      --blue: #3498db;
+      --blue-dark: #216da0;
+      --slate: #5c7080;
+      --slate-dark: #3b4b57;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top center, #142f40 0%, #0b1922 65%, #071117 100%);
+      color: #f4f8fb;
+      font-family: 'Nunito', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-game {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Botões táteis arredondados estilo UI de jogo moderno */
+    .game-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      border-radius: 1.25rem;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+    }
+
+    .game-btn:active:not(:disabled) {
+      transform: translateY(4px);
+    }
+
+    .game-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+      filter: grayscale(0.35);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #ffca4b 0%, #f5a623 100%);
+      color: #1f1400;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+      box-shadow: 0 6px 0 var(--gold-dark), 0 10px 20px rgba(0,0,0,0.35);
+    }
+    .btn-gold:active:not(:disabled) { box-shadow: 0 2px 0 var(--gold-dark); }
+
+    .btn-green {
+      background: linear-gradient(180deg, #4ce38d 0%, #2ecc71 100%);
+      color: #fff;
+      box-shadow: 0 6px 0 var(--green-dark), 0 10px 20px rgba(0,0,0,0.35);
+    }
+    .btn-green:active:not(:disabled) { box-shadow: 0 2px 0 var(--green-dark); }
+
+    .btn-red {
+      background: linear-gradient(180deg, #ff6b5b 0%, #e74c3c 100%);
+      color: #fff;
+      box-shadow: 0 6px 0 var(--red-dark), 0 10px 20px rgba(0,0,0,0.35);
+    }
+    .btn-red:active:not(:disabled) { box-shadow: 0 2px 0 var(--red-dark); }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #5cb8f5 0%, #3498db 100%);
+      color: #fff;
+      box-shadow: 0 6px 0 var(--blue-dark), 0 10px 20px rgba(0,0,0,0.35);
+    }
+    .btn-blue:active:not(:disabled) { box-shadow: 0 2px 0 var(--blue-dark); }
+
+    .btn-slate {
+      background: linear-gradient(180deg, #748b9c 0%, #506370 100%);
+      color: #e2ecf2;
+      box-shadow: 0 6px 0 var(--slate-dark), 0 10px 20px rgba(0,0,0,0.35);
+    }
+
+    /* Painel com relevo suave */
+    .game-card {
+      background: linear-gradient(180deg, #163042 0%, #102432 100%);
+      border: 3px solid #24465e;
+      border-radius: 1.5rem;
+      box-shadow: 0 8px 0 #08131a, 0 14px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Efeito de pulso quando equipa está livre para clicar ou a responder */
+    @keyframes pulse-glow {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.02); filter: brightness(1.08); }
+    }
+    .pulse-active {
+      animation: pulse-glow 1.2s ease-in-out infinite;
+    }
+
+    @keyframes timer-danger {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    .timer-urgent {
+      animation: timer-danger 0.5s ease-in-out infinite;
+      color: #ff6b5b !important;
+    }
+
+    /* Toast discreto (substitui alert) */
+    #toast {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: #163042;
+      border: 2px solid #f5a623;
+      color: #fff;
+      padding: 0.65rem 1.25rem;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+      transition: transform 0.25s ease;
+      z-index: 9999;
+      pointer-events: none;
+    }
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="min-h-screen flex flex-col"></div>
+  <div id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // 1. BASE DE DADOS DAS 100 PERGUNTAS (Ordem exata de 1 a 100)
+    // =========================================================================
+    const QUESTIONS = [
+      // Nível 1 — Fáceis (1–35, 1 ponto cada)
+      { n: 1, level: 1, points: 1, q: "Onde nasceu Jesus?", a: "Belém" },
+      { n: 2, level: 1, points: 1, q: "Quem construiu a arca?", a: "Noé" },
+      { n: 3, level: 1, points: 1, q: "Quem foi engolido por um grande peixe?", a: "Jonas" },
+      { n: 4, level: 1, points: 1, q: "Quem derrotou Golias?", a: "David" },
+      { n: 5, level: 1, points: 1, q: "Quem foi o primeiro homem?", a: "Adão" },
+      { n: 6, level: 1, points: 1, q: "Quem foi a primeira mulher?", a: "Eva" },
+      { n: 7, level: 1, points: 1, q: "Quem recebeu os Dez Mandamentos?", a: "Moisés" },
+      { n: 8, level: 1, points: 1, q: "Quem traiu Jesus?", a: "Judas Iscariotes" },
+      { n: 9, level: 1, points: 1, q: "Quantos discípulos Jesus escolheu?", a: "Doze" },
+      { n: 10, level: 1, points: 1, q: "Quem negou Jesus três vezes?", a: "Pedro" },
+      { n: 11, level: 1, points: 1, q: "Quem foi lançado na cova dos leões?", a: "Daniel" },
+      { n: 12, level: 1, points: 1, q: "Quem era conhecido pela sua grande força?", a: "Sansão" },
+      { n: 13, level: 1, points: 1, q: "Quem era a mãe de Jesus?", a: "Maria" },
+      { n: 14, level: 1, points: 1, q: "Quem baptizou Jesus?", a: "João Baptista" },
+      { n: 15, level: 1, points: 1, q: "Quem subiu a uma árvore para ver Jesus?", a: "Zaqueu" },
+      { n: 16, level: 1, points: 1, q: "Quem matou Abel?", a: "Caim" },
+      { n: 17, level: 1, points: 1, q: "Quem era o irmão de Moisés?", a: "Arão" },
+      { n: 18, level: 1, points: 1, q: "Quem pediu sabedoria a Deus?", a: "Salomão" },
+      { n: 19, level: 1, points: 1, q: "Quem foi o pai de Isaque?", a: "Abraão" },
+      { n: 20, level: 1, points: 1, q: "Quem era a esposa de Abraão?", a: "Sara" },
+      { n: 21, level: 1, points: 1, q: "Qual foi o primeiro milagre de Jesus relatado no Evangelho de João?", a: "Transformar água em vinho" },
+      { n: 22, level: 1, points: 1, q: "Quem foi vendido pelos seus irmãos?", a: "José" },
+      { n: 23, level: 1, points: 1, q: "Quem foi levado ao céu num redemoinho?", a: "Elias" },
+      { n: 24, level: 1, points: 1, q: "Quem sucedeu Elias como profeta?", a: "Eliseu" },
+      { n: 25, level: 1, points: 1, q: "Quem era o pai de João Baptista?", a: "Zacarias" },
+      { n: 26, level: 1, points: 1, q: "Qual é o último livro da Bíblia?", a: "Apocalipse" },
+      { n: 27, level: 1, points: 1, q: "Qual é o primeiro livro da Bíblia?", a: "Génesis" },
+      { n: 28, level: 1, points: 1, q: "Quem foi o primeiro rei de Israel?", a: "Saul" },
+      { n: 29, level: 1, points: 1, q: "Quantos dias Jesus jejuou no deserto?", a: "Quarenta dias" },
+      { n: 30, level: 1, points: 1, q: "Quem é tradicionalmente reconhecido como o primeiro mártir cristão?", a: "Estêvão" },
+      { n: 31, level: 1, points: 1, q: "Qual era a profissão de Pedro?", a: "Pescador" },
+      { n: 32, level: 1, points: 1, q: "Quem era o pai de Tiago e João?", a: "Zebedeu" },
+      { n: 33, level: 1, points: 1, q: "A quem o anjo Gabriel anunciou o nascimento de Jesus?", a: "Maria" },
+      { n: 34, level: 1, points: 1, q: "Em que cidade Jesus cresceu?", a: "Nazaré" },
+      { n: 35, level: 1, points: 1, q: "Quem escreveu muitas cartas do Novo Testamento?", a: "Paulo" },
+
+      // Nível 2 — Médias (36–70, 2 pontos cada)
+      { n: 36, level: 2, points: 2, q: "Quantos anos Israel caminhou no deserto?", a: "Quarenta anos" },
+      { n: 37, level: 2, points: 2, q: "Quem interpretou a escrita na parede durante o banquete de Belsazar?", a: "Daniel" },
+      { n: 38, level: 2, points: 2, q: "Qual era o nome da esposa de Isaque?", a: "Rebeca" },
+      { n: 39, level: 2, points: 2, q: "Quem lutou durante a noite e recebeu o nome Israel?", a: "Jacó" },
+      { n: 40, level: 2, points: 2, q: "Qual era o nome do gigante derrotado por David?", a: "Golias" },
+      { n: 41, level: 2, points: 2, q: "Quem escondeu os espias em Jericó?", a: "Raabe" },
+      { n: 42, level: 2, points: 2, q: "Qual profeta confrontou David pelo seu pecado com Bate-Seba?", a: "Natã" },
+      { n: 43, level: 2, points: 2, q: "Quem foi a sogra de Rute?", a: "Noemi" },
+      { n: 44, level: 2, points: 2, q: "Qual era o nome do irmão de Marta e Maria?", a: "Lázaro" },
+      { n: 45, level: 2, points: 2, q: "Qual governador romano entregou Jesus para ser crucificado?", a: "Pôncio Pilatos" },
+      { n: 46, level: 2, points: 2, q: "Qual discípulo duvidou do testemunho da ressurreição de Jesus?", a: "Tomé" },
+      { n: 47, level: 2, points: 2, q: "Qual apóstolo era cobrador de impostos?", a: "Mateus" },
+      { n: 48, level: 2, points: 2, q: "Em que rio Naamã mergulhou para ser curado?", a: "Jordão" },
+      { n: 49, level: 2, points: 2, q: "Qual profeta enfrentou os profetas de Baal no monte Carmelo?", a: "Elias" },
+      { n: 50, level: 2, points: 2, q: "Qual rei mandou lançar Sadraque, Mesaque e Abede-Nego na fornalha?", a: "Nabucodonosor" },
+      { n: 51, level: 2, points: 2, q: "Qual era o nome da mãe de Samuel?", a: "Ana" },
+      { n: 52, level: 2, points: 2, q: "Quem foi escolhido para ocupar o lugar de Judas Iscariotes entre os doze?", a: "Matias" },
+      { n: 53, level: 2, points: 2, q: "Em que cidade os discípulos foram chamados cristãos pela primeira vez?", a: "Antioquia" },
+      { n: 54, level: 2, points: 2, q: "Quem acompanhou Paulo na primeira viagem missionária?", a: "Barnabé" },
+      { n: 55, level: 2, points: 2, q: "Como se chamava o servo do sumo sacerdote a quem Pedro cortou a orelha?", a: "Malco" },
+      { n: 56, level: 2, points: 2, q: "Qual era o nome da mãe de João Baptista?", a: "Isabel" },
+      { n: 57, level: 2, points: 2, q: "Qual mulher se tornou rainha e ajudou a salvar o povo judeu?", a: "Ester" },
+      { n: 58, level: 2, points: 2, q: "Quem sucedeu Moisés na liderança de Israel?", a: "Josué" },
+      { n: 59, level: 2, points: 2, q: "Qual filho de David se rebelou contra ele?", a: "Absalão" },
+      { n: 60, level: 2, points: 2, q: "Quem caiu de uma janela enquanto Paulo pregava em Trôade?", a: "Êutico" },
+      { n: 61, level: 2, points: 2, q: "Qual rei viu uma mão escrever na parede?", a: "Belsazar" },
+      { n: 62, level: 2, points: 2, q: "Qual apóstolo era irmão de Pedro?", a: "André" },
+      { n: 63, level: 2, points: 2, q: "Quem pediu a Pilatos o corpo de Jesus para o sepultar?", a: "José de Arimateia" },
+      { n: 64, level: 2, points: 2, q: "Quem era o pai de Salomão?", a: "David" },
+      { n: 65, level: 2, points: 2, q: "Qual mulher julgava Israel debaixo de uma palmeira?", a: "Débora" },
+      { n: 66, level: 2, points: 2, q: "Qual profeta foi alimentado por corvos?", a: "Elias" },
+      { n: 67, level: 2, points: 2, q: "Quem foi o primeiro filho de Adão e Eva mencionado na Bíblia?", a: "Caim" },
+      { n: 68, level: 2, points: 2, q: "Quem ajudou Jesus a carregar a cruz?", a: "Simão de Cirene" },
+      { n: 69, level: 2, points: 2, q: "Em que cidade vivia o centurião cuja fé Jesus elogiou em Mateus 8?", a: "Cafarnaum" },
+      { n: 70, level: 2, points: 2, q: "Qual discípulo é tradicionalmente identificado como «o discípulo a quem Jesus amava»?", a: "João" },
+
+      // Nível 3 — Difíceis (71–100, 3 pontos cada)
+      { n: 71, level: 3, points: 3, q: "Quem era o rei de Salém e sacerdote do Deus Altíssimo que abençoou Abraão?", a: "Melquisedeque" },
+      { n: 72, level: 3, points: 3, q: "Quem era o pai de Matusalém?", a: "Enoque" },
+      { n: 73, level: 3, points: 3, q: "Quem matou Sísera com uma estaca de tenda?", a: "Jael" },
+      { n: 74, level: 3, points: 3, q: "Qual era o nome do sacerdote que orientou Samuel quando este era menino?", a: "Eli" },
+      { n: 75, level: 3, points: 3, q: "Qual rei de Judá começou a reinar com oito anos?", a: "Josias" },
+      { n: 76, level: 3, points: 3, q: "Qual era o nome do comandante do exército de Saul?", a: "Abner" },
+      { n: 77, level: 3, points: 3, q: "Qual profeta casou com Gomer?", a: "Oseias" },
+      { n: 78, level: 3, points: 3, q: "Qual rei mandou matar os meninos de Belém?", a: "Herodes" },
+      { n: 79, level: 3, points: 3, q: "Quem era o pai de Mefibosete?", a: "Jónatas" },
+      { n: 80, level: 3, points: 3, q: "Qual profeta teve a visão de um vale de ossos secos?", a: "Ezequiel" },
+      { n: 81, level: 3, points: 3, q: "Qual rei viu quatro homens na fornalha ardente?", a: "Nabucodonosor" },
+      { n: 82, level: 3, points: 3, q: "Qual companheiro de Paulo ficou doente em Mileto?", a: "Trófimo" },
+      { n: 83, level: 3, points: 3, q: "Qual governador ouviu Paulo falar de justiça, domínio próprio e juízo vindouro?", a: "Félix" },
+      { n: 84, level: 3, points: 3, q: "Qual mulher vendedora de púrpura foi convertida em Filipos?", a: "Lídia" },
+      { n: 85, level: 3, points: 3, q: "Qual sumo sacerdote participou do julgamento de Jesus?", a: "Caifás" },
+      { n: 86, level: 3, points: 3, q: "Quem era o pai de Boaz, segundo a genealogia de Rute 4:21?", a: "Salmom" },
+      { n: 87, level: 3, points: 3, q: "Qual rei pediu mais quinze anos de vida a Deus?", a: "Ezequias" },
+      { n: 88, level: 3, points: 3, q: "Quem enviou um dos filhos dos profetas para ungir Jeú?", a: "Eliseu" },
+      { n: 89, level: 3, points: 3, q: "Quem recolheu e sepultou os ossos de Saul e Jónatas?", a: "Os homens de Jabes-Gileade" },
+      { n: 90, level: 3, points: 3, q: "Qual era o nome do rei de Moabe morto por Eúde?", a: "Eglom" },
+      { n: 91, level: 3, points: 3, q: "Quem era o pai de Gideão?", a: "Joás" },
+      { n: 92, level: 3, points: 3, q: "Em que cidade Paulo deixou Trófimo doente?", a: "Mileto" },
+      { n: 93, level: 3, points: 3, q: "A que profeta é tradicionalmente atribuído o livro de Lamentações?", a: "Jeremias" },
+      { n: 94, level: 3, points: 3, q: "Qual era o nome da irmã de Moisés?", a: "Miriã" },
+      { n: 95, level: 3, points: 3, q: "Qual rei mandou matar os sacerdotes de Nobe?", a: "Saul" },
+      { n: 96, level: 3, points: 3, q: "Qual era a nacionalidade do pai de Timóteo?", a: "Grego (o nome não é mencionado)" },
+      { n: 97, level: 3, points: 3, q: "Qual companheiro de Paulo e Barnabé os deixou durante a primeira viagem missionária?", a: "João Marcos" },
+      { n: 98, level: 3, points: 3, q: "Qual anjo anunciou a Zacarias o nascimento de João Baptista?", a: "Gabriel" },
+      { n: 99, level: 3, points: 3, q: "Quem escondeu os espias enviados por Josué?", a: "Raabe" },
+      { n: 100, level: 3, points: 3, q: "Em que ilha João recebeu a revelação do Apocalipse?", a: "Patmos" }
+    ];
+
+    // =========================================================================
+    // 2. MÓDULO DE CONFIGURAÇÃO FIREBASE (Pronto para ligar ao Realtime DB)
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      // Para ligar à internet em múltiplos dispositivos, preenche estes dados
+      // da tua consola Firebase e muda `enabled` para true.
+      apiKey: "AIzaSyDOhwwoHBcM1SjIiI7xPEmrXCNdmEl6ysw",
+      authDomain: "quiz-biblico-17fdf.firebaseapp.com",
+      databaseURL: "https://quiz-biblico-17fdf-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "quiz-biblico-17fdf",
+      storageBucket: "quiz-biblico-17fdf.firebasestorage.app",
+      messagingSenderId: "615511879221",
+      appId: "1:615511879221:web:3dea8092cba799d3fc0b7c"
+
+    };
+
+    // Estado inicial do jogo
+    function createInitialState() {
+      return {
+        status: "waiting", // "waiting" | "open" | "answering" | "revealed" | "finished"
+        questionIndex: -1, // 0..99 (-1 = ainda não começou)
+        activeTeam: null,  // "A" | "B" | null
+        attempt: 0,        // 1 = primeira equipa a responder, 2 = segunda equipa
+        timerEndsAt: null, // timestamp ms quando o cronómetro de 30s chega a 0
+        answerRevealed: false,
+        lastSpeechId: 0,
+        speechText: "",
+        scores: {
+          A: { l1: 0, l2: 0, l3: 0, total: 0 },
+          B: { l1: 0, l2: 0, l3: 0, total: 0 }
+        },
+        updatedAt: Date.now()
+      };
+    }
+
+    const STORAGE_KEY = "quiz_biblico_ao_vivo_v1";
+    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel("quiz_biblico_channel") : null;
+
+    let state = loadState();
+    let audioUnlocked = false;
+    let audioCtx = null;
+    let lastBeepSecond = null;
+    let lastProcessedSpeechId = state.lastSpeechId || 0;
+    let timerInterval = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn("Erro ao ler localStorage:", e);
+      }
+      return createInitialState();
+    }
+
+    function saveAndBroadcast(newState) {
+      newState.updatedAt = Date.now();
+      state = newState;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("Erro ao gravar localStorage:", e);
+      }
+      if (channel) {
+        channel.postMessage(state);
+      }
+      // Se Firebase estiver ativo, envia também por REST PUT
+      if (FIREBASE_CONFIG.enabled && FIREBASE_CONFIG.databaseURL) {
+        fetch(`${FIREBASE_CONFIG.databaseURL}/${FIREBASE_CONFIG.path}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        }).catch(err => console.warn("Erro Firebase PUT:", err));
+      }
+      render();
+    }
+
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (e.data && e.data.updatedAt) {
+          state = e.data;
+          onStateSynced();
+        }
+      };
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          state = JSON.parse(e.newValue);
+          onStateSynced();
+        } catch (err) {}
+      }
+    });
+
+    function onStateSynced() {
+      render();
+      if (getRoute() === "#/projetor" && audioUnlocked) {
+        checkSpeechTrigger();
+      }
+    }
+
+    // =========================================================================
+    // 3. ÁUDIO (Web Audio API) & VOZ (Web Speech API)
+    // =========================================================================
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        audioUnlocked = true;
+        playBeep(660, 0.12, 0.25);
+        showToast("Som e Voz ativados!");
+        lastProcessedSpeechId = state.lastSpeechId;
+        render();
+      } catch (e) {
+        console.warn("Erro ao ativar áudio:", e);
+      }
+    }
+
+    function playBeep(freq = 800, duration = 0.12, volume = 0.35) {
+      if (!audioUnlocked || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playBuzzer() {
+      if (!audioUnlocked || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.9);
+        gain.gain.setValueAtTime(0.45, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.95);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.95);
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      if (!audioUnlocked || !("speechSynthesis" in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        const ptVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt-pt"))
+                     || voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt"));
+        if (ptVoice) utter.voice = ptVoice;
+        utter.lang = ptVoice ? ptVoice.lang : "pt-PT";
+        utter.rate = 0.98;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        console.warn("Erro speechSynthesis:", e);
+      }
+    }
+
+    function triggerSpeech(newState, text) {
+      newState.lastSpeechId = (state.lastSpeechId || 0) + 1;
+      newState.speechText = text;
+    }
+
+    function checkSpeechTrigger() {
+      if (state.lastSpeechId && state.lastSpeechId !== lastProcessedSpeechId) {
+        lastProcessedSpeechId = state.lastSpeechId;
+        speakText(state.speechText);
+      }
+    }
+
+    // =========================================================================
+    // 4. LÓGICA DO JOGO
+    // =========================================================================
+    function getCurrentQuestion() {
+      if (state.questionIndex < 0 || state.questionIndex >= QUESTIONS.length) return null;
+      return QUESTIONS[state.questionIndex];
+    }
+
+    function getLevelLabel(level) {
+      if (level === 1) return { name: "Nível 1 • Fácil", pts: "1 ponto", color: "bg-emerald-500/20 text-emerald-300 border-emerald-400/50" };
+      if (level === 2) return { name: "Nível 2 • Médio", pts: "2 pontos", color: "bg-amber-500/20 text-amber-300 border-amber-400/50" };
+      return { name: "Nível 3 • Difícil", pts: "3 pontos", color: "bg-rose-500/20 text-rose-300 border-rose-400/50" };
+    }
+
+    function recomputeTotal(team) {
+      const s = state.scores[team];
+      s.total = s.l1 + s.l2 + s.l3;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // Ações do Apresentador
+    function actionNextQuestion() {
+      const nextIdx = state.questionIndex + 1;
+      const newState = JSON.parse(JSON.stringify(state));
+
+      if (nextIdx >= QUESTIONS.length) {
+        finishGame(newState);
+        return;
+      }
+
+      const q = QUESTIONS[nextIdx];
+      newState.questionIndex = nextIdx;
+      newState.status = "open";
+      newState.activeTeam = null;
+      newState.attempt = 0;
+      newState.timerEndsAt = null;
+      newState.answerRevealed = false;
+      triggerSpeech(newState, `Pergunta ${q.n}. ${q.q}`);
+      lastBeepSecond = null;
+      saveAndBroadcast(newState);
+      showToast(`Pergunta ${q.n} lançada!`);
+    }
+
+    function actionBuzz(team) {
+      if (state.status !== "open") return;
+      const newState = JSON.parse(JSON.stringify(state));
+      newState.status = "answering";
+      newState.activeTeam = team;
+      newState.attempt = 1;
+      newState.timerEndsAt = Date.now() + 30000;
+      lastBeepSecond = null;
+      saveAndBroadcast(newState);
+    }
+
+    function actionCorrect() {
+      const q = getCurrentQuestion();
+      if (!q || !state.activeTeam || state.status !== "answering") return;
+      const newState = JSON.parse(JSON.stringify(state));
+      const key = `l${q.level}`;
+      newState.scores[state.activeTeam][key] += q.points;
+      newState.scores[state.activeTeam].total =
+        newState.scores[state.activeTeam].l1 +
+        newState.scores[state.activeTeam].l2 +
+        newState.scores[state.activeTeam].l3;
+
+      newState.status = "revealed";
+      newState.answerRevealed = true;
+      newState.timerEndsAt = null;
+      triggerSpeech(newState, `Correto! ${q.points} ponto${q.points > 1 ? "s" : ""} para a Equipa ${state.activeTeam}. Resposta: ${q.a}`);
+      saveAndBroadcast(newState);
+      showToast(`+${q.points} pt(s) para Equipa ${state.activeTeam}!`);
+
+      // Se era a pergunta 100, permite ao apresentador clicar em "Lançar Próxima" para o ecrã final
+    }
+
+    function actionWrong(isTimeout = false) {
+      const q = getCurrentQuestion();
+      if (!q || state.status !== "answering") return;
+      const newState = JSON.parse(JSON.stringify(state));
+
+      if (newState.attempt === 1) {
+        const other = newState.activeTeam === "A" ? "B" : "A";
+        newState.activeTeam = other;
+        newState.attempt = 2;
+        newState.timerEndsAt = Date.now() + 30000;
+        lastBeepSecond = null;
+        if (isTimeout) {
+          triggerSpeech(newState, `Tempo esgotado! A vez passa para a Equipa ${other}.`);
+        } else {
+          triggerSpeech(newState, `Errado! A vez passa para a Equipa ${other}.`);
+        }
+        saveAndBroadcast(newState);
+        showToast(`Vez passada para a Equipa ${other}!`);
+      } else {
+        newState.status = "revealed";
+        newState.answerRevealed = true;
+        newState.timerEndsAt = null;
+        newState.activeTeam = null;
+        triggerSpeech(newState, `${isTimeout ? "Tempo esgotado." : "Errado."} Ninguém pontua. A resposta correta é: ${q.a}`);
+        saveAndBroadcast(newState);
+        showToast("Resposta revelada (sem pontos).");
+      }
+    }
+
+    function actionReveal() {
+      const q = getCurrentQuestion();
+      if (!q) return;
+      const newState = JSON.parse(JSON.stringify(state));
+      newState.status = "revealed";
+      newState.answerRevealed = true;
+      newState.timerEndsAt = null;
+      triggerSpeech(newState, `A resposta correta é: ${q.a}`);
+      saveAndBroadcast(newState);
+    }
+
+    function actionManualScore(team, delta) {
+      const newState = JSON.parse(JSON.stringify(state));
+      newState.scores[team].l1 = Math.max(0, newState.scores[team].l1 + delta);
+      newState.scores[team].total =
+        newState.scores[team].l1 +
+        newState.scores[team].l2 +
+        newState.scores[team].l3;
+      saveAndBroadcast(newState);
+      showToast(`Equipa ${team}: ${delta > 0 ? "+1" : "-1"}`);
+    }
+
+    function actionResetRound() {
+      const newState = createInitialState();
+      lastBeepSecond = null;
+      saveAndBroadcast(newState);
+      showToast("Nova rodada iniciada!");
+    }
+
+    function finishGame(newState) {
+      newState.status = "finished";
+      newState.timerEndsAt = null;
+      newState.activeTeam = null;
+      const a = newState.scores.A.total;
+      const b = newState.scores.B.total;
+      let msg = "Empate!";
+      if (a > b) msg = "Fim do jogo! A Equipa A venceu!";
+      else if (b > a) msg = "Fim do jogo! A Equipa B venceu!";
+      triggerSpeech(newState, msg);
+      saveAndBroadcast(newState);
+    }
+
+    // =========================================================================
+    // 5. CRONÓMETRO (30s, bips últimos 10s, mais fortes nos últimos 5s, buzina 0s)
+    // =========================================================================
+    function getRemainingSeconds() {
+      if (state.status !== "answering" || !state.timerEndsAt) return null;
+      const diff = Math.ceil((state.timerEndsAt - Date.now()) / 1000);
+      return Math.max(0, diff);
+    }
+
+    function startTimerLoop() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (state.status !== "answering" || !state.timerEndsAt) return;
+        const sec = getRemainingSeconds();
+        const timerEl = document.getElementById("live-timer");
+        if (timerEl) {
+          timerEl.textContent = sec;
+          if (sec <= 5) timerEl.classList.add("timer-urgent");
+          else timerEl.classList.remove("timer-urgent");
+        }
+
+        if (getRoute() === "#/projetor" && audioUnlocked) {
+          if (sec <= 10 && sec >= 1 && sec !== lastBeepSecond) {
+            lastBeepSecond = sec;
+            if (sec <= 5) {
+              playBeep(1150, 0.16, 0.55); // Mais forte e agudo nos últimos 5s
+            } else {
+              playBeep(760, 0.11, 0.28);  // Bip normal de 10 a 6s
+            }
+          }
+          if (sec === 0 && lastBeepSecond !== 0) {
+            lastBeepSecond = 0;
+            playBuzzer();
+            setTimeout(() => actionWrong(true), 250);
+          }
+        }
+      }, 150);
+    }
+
+    // =========================================================================
+    // 6. ROTEAMENTO POR HASH & RENDERIZAÇÃO DAS TELAS
+    // =========================================================================
+    function getRoute() {
+      const h = window.location.hash || "#/";
+      return h === "#" ? "#/" : h;
+    }
+
+    function goTo(route) {
+      window.location.hash = route;
+    }
+
+    window.addEventListener("hashchange", () => {
+      render();
+    });
+
+    function renderTopNav(title) {
+      return `
+        <header class="w-full max-w-6xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-2">
+          <button onclick="goTo('#/')" class="game-btn btn-slate px-4 py-2 text-sm rounded-xl">
+            ← Menu
+          </button>
+          <span class="font-game text-sm sm:text-base text-sky-200/80 tracking-wide uppercase">${title}</span>
+        </header>
+      `;
+    }
+
+    function renderHome() {
+      return `
+        <main class="flex-1 flex flex-col items-center justify-center p-6 max-w-xl mx-auto w-full text-center">
+          <div class="mb-8">
+            <div class="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold uppercase tracking-widest mb-3">
+              100 Perguntas • Ao Vivo
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-bold text-white drop-shadow-md">
+              Quiz Bíblico
+            </h1>
+            <p class="text-sky-200/80 mt-2 text-base">
+              Escolhe o ecrã para este dispositivo ou abre várias abas para testar em tempo real.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 w-full">
+            <button onclick="goTo('#/projetor')" class="game-btn btn-gold py-5 px-6 text-xl w-full justify-between">
+              <span>📺 Projetor</span>
+              <span class="text-xs font-extrabold bg-black/15 px-3 py-1 rounded-full">Ecrã Principal</span>
+            </button>
+
+            <button onclick="goTo('#/apresentador')" class="game-btn btn-blue py-5 px-6 text-xl w-full justify-between">
+              <span>🎤 Apresentador</span>
+              <span class="text-xs font-extrabold bg-black/20 px-3 py-1 rounded-full">Controlo</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-4">
+              <button onclick="goTo('#/equipa-a')" class="game-btn btn-green py-5 px-4 text-lg w-full flex-col">
+                <span class="text-2xl">🟢</span>
+                <span>Equipa A</span>
+              </button>
+              <button onclick="goTo('#/equipa-b')" class="game-btn btn-red py-5 px-4 text-lg w-full flex-col">
+                <span class="text-2xl">🔴</span>
+                <span>Equipa B</span>
+              </button>
+            </div>
+          </div>
+
+          <footer class="mt-8 text-xs text-sky-300/60">
+            Sincronização local ativa via BroadcastChannel + localStorage.<br/>
+            Módulo Firebase pronto no código para multi-dispositivo pela internet.
+          </footer>
+        </main>
+      `;
+    }
+
+    function renderScoreboardCards() {
+      return `
+        <div class="grid grid-cols-2 gap-4 sm:gap-6 w-full max-w-4xl mx-auto">
+          <div class="game-card p-4 sm:p-5 flex items-center justify-between ${state.activeTeam === 'A' ? 'ring-4 ring-emerald-400 pulse-active' : ''}">
+            <div>
+              <div class="text-xs sm:text-sm uppercase tracking-wider text-emerald-300 font-extrabold">Equipa A</div>
+              <div class="text-xs text-sky-200/70 mt-0.5">N1: ${state.scores.A.l1} • N2: ${state.scores.A.l2} • N3: ${state.scores.A.l3}</div>
+            </div>
+            <div class="font-game text-4xl sm:text-5xl text-emerald-400 drop-shadow">${state.scores.A.total}</div>
+          </div>
+
+          <div class="game-card p-4 sm:p-5 flex items-center justify-between ${state.activeTeam === 'B' ? 'ring-4 ring-rose-400 pulse-active' : ''}">
+            <div>
+              <div class="text-xs sm:text-sm uppercase tracking-wider text-rose-300 font-extrabold">Equipa B</div>
+              <div class="text-xs text-sky-200/70 mt-0.5">N1: ${state.scores.B.l1} • N2: ${state.scores.B.l2} • N3: ${state.scores.B.l3}</div>
+            </div>
+            <div class="font-game text-4xl sm:text-5xl text-rose-400 drop-shadow">${state.scores.B.total}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProjector() {
+      const q = getCurrentQuestion();
+      const audioBanner = !audioUnlocked ? `
+        <div class="fixed inset-0 bg-[#0b1922]/90 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-6 text-center">
+          <div class="game-card p-8 max-w-md w-full">
+            <div class="text-5xl mb-4">🔊</div>
+            <h2 class="text-2xl font-bold mb-2">Ativar Som e Voz</h2>
+            <p class="text-sky-200/80 mb-6 text-sm">
+              Clica uma vez para desbloquear a leitura em voz alta e os bips do cronómetro no projetor.
+            </p>
+            <button onclick="unlockAudio()" class="game-btn btn-gold py-4 px-8 text-lg w-full">
+              Ativar Som e Voz
+            </button>
+          </div>
+        </div>
+      ` : "";
+
+      if (state.status === "finished") {
+        const a = state.scores.A;
+        const b = state.scores.B;
+        let winnerTitle = "EMPATE!";
+        let winnerColor = "text-amber-300";
+        if (a.total > b.total) { winnerTitle = "🏆 EQUIPA A VENCEU!"; winnerColor = "text-emerald-400"; }
+        else if (b.total > a.total) { winnerTitle = "🏆 EQUIPA B VENCEU!"; winnerColor = "text-rose-400"; }
+
+        return `
+          ${audioBanner}
+          ${renderTopNav("Projetor • Fim do Jogo")}
+          <main class="flex-1 flex flex-col items-center justify-center p-6 text-center max-w-4xl mx-auto w-full">
+            <h1 class="text-4xl sm:text-6xl font-bold ${winnerColor} drop-shadow-lg mb-8 pulse-active">
+              ${winnerTitle}
+            </h1>
+            <div class="game-card p-6 w-full overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b-2 border-sky-700/60 text-sky-300 text-sm uppercase">
+                    <th class="py-3 px-4">Categoria</th>
+                    <th class="py-3 px-4 text-center text-emerald-300">Equipa A</th>
+                    <th class="py-3 px-4 text-center text-rose-300">Equipa B</th>
+                  </tr>
+                </thead>
+                <tbody class="text-lg font-bold">
+                  <tr class="border-b border-sky-800/50">
+                    <td class="py-3 px-4">Nível 1 (Fácil)</td>
+                    <td class="py-3 px-4 text-center">${a.l1}</td>
+                    <td class="py-3 px-4 text-center">${b.l1}</td>
+                  </tr>
+                  <tr class="border-b border-sky-800/50">
+                    <td class="py-3 px-4">Nível 2 (Médio)</td>
+                    <td class="py-3 px-4 text-center">${a.l2}</td>
+                    <td class="py-3 px-4 text-center">${b.l2}</td>
+                  </tr>
+                  <tr class="border-b border-sky-800/50">
+                    <td class="py-3 px-4">Nível 3 (Difícil)</td>
+                    <td class="py-3 px-4 text-center">${a.l3}</td>
+                    <td class="py-3 px-4 text-center">${b.l3}</td>
+                  </tr>
+                  <tr class="text-2xl text-amber-300">
+                    <td class="py-4 px-4">TOTAL</td>
+                    <td class="py-4 px-4 text-center">${a.total}</td>
+                    <td class="py-4 px-4 text-center">${b.total}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </main>
+        `;
+      }
+
+      if (state.status === "waiting" || !q) {
+        return `
+          ${audioBanner}
+          ${renderTopNav("Projetor • Aguardando")}
+          <main class="flex-1 flex flex-col items-center justify-center p-6 gap-10 max-w-5xl mx-auto w-full">
+            ${renderScoreboardCards()}
+            <div class="game-card p-10 sm:p-14 text-center w-full max-w-4xl">
+              <div class="text-5xl mb-4">📖</div>
+              <h1 class="text-3xl sm:text-5xl font-bold text-white mb-3">Aguardando o apresentador...</h1>
+              <p class="text-sky-200/75 text-lg">As equipas estão prontas para o próximo desafio!</p>
+            </div>
+          </main>
+        `;
+      }
+
+      const lvl = getLevelLabel(q.level);
+      const sec = getRemainingSeconds();
+
+      return `
+        ${audioBanner}
+        ${renderTopNav(`Projetor • Pergunta ${q.n} de 100`)}
+        <main class="flex-1 flex flex-col justify-center p-4 sm:p-8 gap-6 max-w-5xl mx-auto w-full">
+          ${renderScoreboardCards()}
+
+          <div class="game-card p-6 sm:p-10 w-full max-w-4xl mx-auto text-center relative">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+              <span class="px-4 py-1.5 rounded-full border text-sm font-extrabold uppercase ${lvl.color}">
+                ${lvl.name} • ${lvl.pts}
+              </span>
+              <span class="px-4 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-sm font-extrabold">
+                Pergunta ${q.n} de 100
+              </span>
+            </div>
+
+            <h2 class="text-2xl sm:text-4xl md:text-5xl font-bold text-white leading-tight my-6">
+              ${q.q}
+            </h2>
+
+            ${state.status === "open" ? `
+              <div class="mt-6 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-amber-500/20 border-2 border-amber-400 text-amber-300 font-game text-xl pulse-active">
+                ⚡ Botões abertos! Quem clica primeiro?
+              </div>
+            ` : ""}
+
+            ${state.status === "answering" ? `
+              <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-6">
+                <div class="px-6 py-3 rounded-2xl border-2 font-game text-2xl ${state.activeTeam === 'A' ? 'bg-emerald-500/25 border-emerald-400 text-emerald-300' : 'bg-rose-500/25 border-rose-400 text-rose-300'}">
+                  A responder: Equipa ${state.activeTeam} ${state.attempt === 2 ? '(2ª tentativa)' : ''}
+                </div>
+                <div id="live-timer" class="font-game text-6xl text-amber-300 min-w-[90px] ${sec <= 5 ? 'timer-urgent' : ''}">
+                  ${sec !== null ? sec : 30}
+                </div>
+              </div>
+            ` : ""}
+
+            ${state.answerRevealed ? `
+              <div class="mt-8 p-5 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400">
+                <div class="text-xs uppercase tracking-widest text-emerald-300 font-extrabold mb-1">Resposta Correta</div>
+                <div class="font-game text-2xl sm:text-4xl text-white">${q.a}</div>
+              </div>
+            ` : ""}
+          </div>
+        </main>
+      `;
+    }
+
+    function renderPresenter() {
+      const q = getCurrentQuestion();
+      const nextQ = (state.questionIndex + 1 < QUESTIONS.length) ? QUESTIONS[state.questionIndex + 1] : null;
+      const lvl = q ? getLevelLabel(q.level) : null;
+
+      return `
+        ${renderTopNav("Apresentador • Controlo")}
+        <main class="flex-1 p-4 max-w-xl mx-auto w-full flex flex-col gap-4 pb-10">
+          <!-- Placar resumido -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="game-card p-3 flex items-center justify-between">
+              <span class="font-extrabold text-emerald-300">Equipa A</span>
+              <span class="font-game text-3xl text-emerald-400">${state.scores.A.total}</span>
+            </div>
+            <div class="game-card p-3 flex items-center justify-between">
+              <span class="font-extrabold text-rose-300">Equipa B</span>
+              <span class="font-game text-3xl text-rose-400">${state.scores.B.total}</span>
+            </div>
+          </div>
+
+          <!-- Pergunta e Resposta (só para o apresentador) -->
+          <div class="game-card p-5">
+            ${q ? `
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-xs font-extrabold uppercase px-3 py-1 rounded-full border ${lvl.color}">
+                  ${lvl.name} (${lvl.pts})
+                </span>
+                <span class="text-xs font-extrabold text-sky-300">${q.n} / 100</span>
+              </div>
+              <div class="text-lg font-bold text-white leading-snug mb-4">${q.q}</div>
+              <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-400/50">
+                <div class="text-[11px] uppercase tracking-wider text-amber-300 font-extrabold">Resposta (só tu vês)</div>
+                <div class="text-xl font-bold text-amber-200 mt-0.5">${q.a}</div>
+              </div>
+              ${state.status === "answering" ? `
+                <div class="mt-3 text-center text-sm font-extrabold text-sky-200">
+                  A responder: <span class="${state.activeTeam === 'A' ? 'text-emerald-400' : 'text-rose-400'}">Equipa ${state.activeTeam}</span>
+                  ${state.attempt === 2 ? '(2ª tentativa)' : ''}
+                </div>
+              ` : ""}
+            ` : `
+              <div class="text-center py-4">
+                <div class="text-3xl mb-2">🎙️</div>
+                <div class="font-bold text-lg">Pronto para começar!</div>
+                <div class="text-sm text-sky-200/70">Clica em "Lançar Próxima Pergunta" para iniciar a Pergunta 1.</div>
+              </div>
+            `}
+          </div>
+
+          <!-- Botões principais de fluxo -->
+          <button onclick="actionNextQuestion()" class="game-btn btn-gold py-4 text-lg w-full">
+            ${nextQ ? `▶ Lançar Pergunta ${nextQ.n}` : (state.status === "finished" ? "Jogo Terminado" : "🏆 Terminar e Mostrar Vencedor")}
+          </button>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="actionCorrect()" ${state.status !== "answering" ? "disabled" : ""} class="game-btn btn-green py-4 text-lg">
+              ✓ Acertou
+            </button>
+            <button onclick="actionWrong(false)" ${state.status !== "answering" ? "disabled" : ""} class="game-btn btn-red py-4 text-lg">
+              ✗ Errou
+            </button>
+          </div>
+
+          <button onclick="actionReveal()" ${!q || state.answerRevealed ? "disabled" : ""} class="game-btn btn-blue py-3 text-base w-full">
+            👁 Revelar Resposta
+          </button>
+
+          <!-- Correção manual -->
+          <div class="game-card p-4">
+            <div class="text-xs uppercase tracking-wider text-sky-300 font-extrabold mb-3 text-center">Correção Manual</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="actionManualScore('A', 1)" class="game-btn btn-green py-2.5 text-sm">A +1</button>
+              <button onclick="actionManualScore('A', -1)" class="game-btn btn-slate py-2.5 text-sm">A -1</button>
+              <button onclick="actionManualScore('B', 1)" class="game-btn btn-red py-2.5 text-sm">B +1</button>
+              <button onclick="actionManualScore('B', -1)" class="game-btn btn-slate py-2.5 text-sm">B -1</button>
+            </div>
+          </div>
+
+          <button onclick="actionResetRound()" class="game-btn btn-slate py-3 text-sm w-full">
+            ↺ Nova Rodada (Zerar Tudo)
+          </button>
+        </main>
+      `;
+    }
+
+    function renderTeamButton(team) {
+      const isA = team === "A";
+      const label = isA ? "Equipa A" : "Equipa B";
+      let btnClass = "btn-slate";
+      let icon = "⏳";
+      let mainText = "À ESPERA...";
+      let subText = "Aguarda a próxima pergunta";
+      let disabled = true;
+
+      if (state.status === "finished") {
+        icon = "🏁";
+        mainText = "JOGO TERMINADO";
+        subText = `Pontuação final: ${state.scores[team].total} pts`;
+      } else if (state.status === "open") {
+        btnClass = isA ? "btn-green pulse-active" : "btn-red pulse-active";
+        icon = "⚡";
+        mainText = "RESPONDER!";
+        subText = "CLICA RÁPIDO!";
+        disabled = false;
+      } else if (state.status === "answering") {
+        if (state.activeTeam === team) {
+          btnClass = "btn-gold pulse-active";
+          icon = "🎤";
+          mainText = "GANHASTE A VEZ!";
+          subText = "Responde agora em voz alta!";
+        } else {
+          btnClass = "btn-slate";
+          icon = "🔒";
+          mainText = "BLOQUEADO";
+          subText = `A Equipa ${isA ? 'B' : 'A'} está a responder`;
+        }
+      } else if (state.status === "revealed") {
+        icon = "✅";
+        mainText = "À ESPERA...";
+        subText = "Pergunta terminada";
+      }
+
+      return `
+        ${renderTopNav(label)}
+        <main class="flex-1 p-4 flex flex-col justify-center max-w-lg mx-auto w-full">
+          <div class="text-center mb-4">
+            <span class="inline-block px-4 py-1 rounded-full bg-white/10 font-extrabold text-sm">
+              ${label} • ${state.scores[team].total} pts
+            </span>
+          </div>
+          <button
+            onclick="actionBuzz('${team}')"
+            ${disabled ? "disabled" : ""}
+            class="game-btn ${btnClass} w-full flex-col rounded-[2.5rem]"
+            style="min-height: 62vh;"
+          >
+            <span class="text-7xl sm:text-8xl mb-4">${icon}</span>
+            <span class="text-3xl sm:text-5xl text-center px-4 leading-tight">${mainText}</span>
+            <span class="text-base sm:text-lg opacity-90 mt-3 font-sans font-bold">${subText}</span>
+          </button>
+        </main>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const route = getRoute();
+      if (route === "#/projetor") app.innerHTML = renderProjector();
+      else if (route === "#/apresentador") app.innerHTML = renderPresenter();
+      else if (route === "#/equipa-a") app.innerHTML = renderTeamButton("A");
+      else if (route === "#/equipa-b") app.innerHTML = renderTeamButton("B");
+      else app.innerHTML = renderHome();
+    }
+
+    // Inicialização
+    startTimerLoop();
+    render();
+  </script>
+</body>
+</html>
